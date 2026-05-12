@@ -1,0 +1,15 @@
+# pixi environments
+.pixi/*
+!.pixi/config.toml
+vis/
+temp/
+log/
+busco_downloads*/
+data/
+multiqc*/
+phy*/
+plasmid/
+protein_evidence/
+report*/
+result/
+ref/
