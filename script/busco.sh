@@ -1,21 +1,47 @@
-#!/usr/bin/env bash
+#!/bin/bash
+#SBATCH --job-name=busco_v12
+#SBATCH --output=./log/busco.%j.out
+#SBATCH --error=./log/busco.%j.err
+#SBATCH --ntasks=1
+#SBATCH --cpus-per-task=36    # Increased to match THREADS variable
+#SBATCH --mem=128G            # Rounded for better alignment
+
 set -euo pipefail
 
-LINEAGE=penicillium_odb12
-THREADS=64
-OUTDIR=result/busco_pilon
-mkdir -p "$OUTDIR"
+# --- Configuration ---
+LINEAGE="eurotiales_odb12"
+THREADS=${SLURM_CPUS_PER_TASK} # Dynamically use SBATCH resources
+BASE_DIR="/mnt/10T2/huyha/precisiongene/wgs_pen"
+OUTDIR="${BASE_DIR}/result/busco_pilon_polish_final"
+DOWNLOAD_DIR="${BASE_DIR}/busco_downloads"
 
+mkdir -p "$OUTDIR" "$DOWNLOAD_DIR"
+cd "$BASE_DIR"
+
+# --- Run Loop ---
 for id in 62 63 64; do
-    IN="result/megahit_2/trim.${id}_assembly/final.contigs.fa" 
-    #IN="result/spades_2/trim.${id}_contig/scaffolds.fasta"
-    #IN="result/masurca/trim.${id}_masurca_work/CA/primary.genome.scf.fasta"
-    #IN="result/bwa_pilon/trim.${id}/trim.${id}_pilon.fasta"
+    IN="/mnt/10T2/huyha/precisiongene/wgs_pen/result/final_polished/${id}/${id}_final_polished.fasta"
+    
     if [[ ! -s "$IN" ]]; then
-        echo "Skipping missing: $IN" >&2
+        echo "⚠️ Skipping: $IN (File missing or empty)" >&2
         continue
     fi
-    NAME="megahit_trim_${id}_scaffolds"
-    echo "Running BUSCO on $IN -> $OUTDIR/$NAME (lineage=$LINEAGE, threads=$THREADS)"
-    busco -i "$IN" -o "$NAME" -l "$LINEAGE" -m genome -c "$THREADS" --out_path "$OUTDIR" -f 
+
+    NAME="sspace_${id}_v12"
+    
+    # Run BUSCO
+    # Added --quiet to keep logs clean for multiple samples
+    busco -i "$IN" \
+          -o "$NAME" \
+          -l "$LINEAGE" \
+          -m genome \
+          -c "$THREADS" \
+          --out_path "$OUTDIR" \
+          -f --quiet
+
+    echo "✅ Finished ID $id"
 done
+
+# --- Final Step: Generate Comparative Plot ---
+echo "📊 Generating summary plot..."
+generate_plot.py -wd "$OUTDIR"

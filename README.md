@@ -14,13 +14,13 @@ The pipeline uses highly modular scripts allowing for parallel execution and dis
 
 - Quality Control & Preprocessing: fastqc.sh, fastp.sh, bbduk.sh
 
-- De Novo Assembly: spades.sh, megahit.sh
+- De Novo Assembly:  megahit.sh
 
 - Contaminant / Taxon ID: k2.sh, k2_assembly.sh (Kraken2)
 
 - Polishing & Scaffolding: pilon.sh, bwa_pilon.sh, sspaces.sh
 
-- Assembly Assessment: quast.sh, busco.sh, busco2.sh, multiqc.sh
+- Assembly Assessment: quast.sh, busco.sh, multiqc.sh
 
 - Structural & Functional Annotation: funannotate.sh, interpro.sh, kofamscan.sh, extract_kegg.py
 
@@ -33,7 +33,7 @@ Contains the output artifacts for the various runs. Highlights include:
 
 - fastp/, fastqc/, bbduk/ - Raw read QC and trimming reports.
 
-- spades_2/, megahit_2/, abyss/, masurca/ - Assembly contigs and graphs.
+-  megahit/- Assembly contigs and graphs.
 
 - quast_spades/, quast_megahit/, busco_spades/, busco_pilon/ - Assembly quality metrics.
 
