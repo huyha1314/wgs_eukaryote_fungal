@@ -31,7 +31,7 @@ for id in 62 63 64; do
     
     # Run BUSCO
     # Added --quiet to keep logs clean for multiple samples
-    busco -i "$IN" \
+    micromamba run -n busco busco -i "$IN" \
           -o "$NAME" \
           -l "$LINEAGE" \
           -m genome \
