@@ -32,7 +32,7 @@ for i1 in result/fastp/*_1.fq.gz; do
         threads=64
 
     # --- Step 2: Remove human reads with Bowtie2 ---
-    pixi run -e polish bowtie2 \
+    pixi run -e bowtie2 bowtie2 \
         --threads 64 \
         -x ${BOWTIE2_DB} \
         -1 result/bbduk/${sample}_1.fq.gz \

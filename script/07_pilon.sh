@@ -40,22 +40,22 @@ for asm in ${ASM_DIR}/*_assembly/final.contigs.fa; do
         # Index the assembly (if not already done)
         echo "--- Indexing $sample ---"
         if [[ ! -f ${asm}.bwt ]]; then # Check if BWA index exists
-            pixi run -e polish bwa index "$asm"
+            pixi run -e bwa bwa index "$asm"
         fi
         # FIX 3: Add missing .fai index for Pilon/VCF
         if [[ ! -f ${asm}.fai ]]; then # Check if .fai index exists
-            pixi run -e polish samtools faidx "$asm"
+            pixi run -e samtools samtools faidx "$asm"
         fi
 
         # Align reads to assembly
         echo "--- Aligning reads for $sample ---"
         # FIX 4: Use all 20 threads for samtools sort
-        pixi run -e polish bwa mem -t 15 "$asm" "$fq1" "$fq2" | \
-            pixi run -e polish samtools sort -@ 10 -o "${workdir}/${sample}.sorted.bam" -
+        pixi run -e bwa bwa mem -t 15 "$asm" "$fq1" "$fq2" | \
+            pixi run -e samtools samtools sort -@ 10 -o "${workdir}/${sample}.sorted.bam" -
 
         # Index BAM file
         echo "--- Indexing BAM for $sample ---"
-        pixi run -e polish samtools index "${workdir}/${sample}.sorted.bam"
+        pixi run -e samtools samtools index "${workdir}/${sample}.sorted.bam"
 
     else
         echo "--- Found existing BAM for $sample ---"
@@ -65,7 +65,7 @@ for asm in ${ASM_DIR}/*_assembly/final.contigs.fa; do
     echo "--- Running Pilon for $sample ---"
     
     # The JAVA_OPTS is already exported (see top of script)
-    pixi run -e polish java -Xmx150G -jar ${PILON_JAR} \
+    pixi run -e pilon java -Xmx150G -jar ${PILON_JAR} \
         --genome "$asm" \
         --frags "${workdir}/${sample}.sorted.bam" \
         --output "${sample}_pilon" \

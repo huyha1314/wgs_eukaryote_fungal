@@ -35,7 +35,7 @@ for i in 62 63 64; do
 
     # 5. Run SSPACE
     echo "🧬 Running SSPACE for $i..."
-    pixi run -e polish SSPACE_Basic.pl \
+    pixi run -e sspace SSPACE_Basic.pl \
         -l "lib_${i}.txt" \
         -s "contigs_${i}.fa" \
         -x 0 -m 32 -k 5 -a 0.7 -b "scaffold_${i}" \
