@@ -5,9 +5,11 @@
 #SBATCH --mem=400G
 #SBATCH --output=./log/tree_generation_%j.out
 
+source config.sh
+
 # --- CONFIGURATION ---
 IQTREE_THREADS=80
-BASE_DIR="/mnt/10T2/huyha/precisiongene/wgs_pen"
+BASE_DIR="${BASE_DIR}"
 SNIPPY_ROOT="${BASE_DIR}/result/snp"
 POLISHED_DIR="${BASE_DIR}/result/final_polished"
 
@@ -34,7 +36,7 @@ for ID in 62 63 64; do
     # 1. MERGE: Create Core SNP Alignment
     # We use all folders ending in _vs_$ID
     echo "📂 Step 1: Merging SNPs with snippy-core..."
-    micromamba run -n fungal_taxonomy snippy-core \
+    pixi run -e annotate snippy-core \
         --prefix "core_${ID}" \
         --ref "$SAMPLE_GENOME" \
         ./*_vs_${ID}
@@ -42,7 +44,7 @@ for ID in 62 63 64; do
     # 2. FILTER: Extract only the SNP sites (Optional but recommended for speed)
     # This creates core_${ID}.snp_sites.aln
     echo "✂️  Step 2: Extracting informative SNP sites..."
-    micromamba run -n fungal_taxonomy snp-sites \
+    pixi run -e annotate snp-sites \
         -o "core_${ID}.snp_sites.aln" \
         "core_${ID}.aln"
 
@@ -50,7 +52,7 @@ for ID in 62 63 64; do
     # -m GTR+ASC: Accounts for using only SNP sites (Ascertainment Bias Correction)
     # -bb 1000: Ultrafast bootstrap support
     echo "🌳 Step 3: Running IQ-TREE (ML Tree)..."
-    micromamba run -n fungal_taxonomy iqtree \
+    pixi run -e annotate iqtree \
         -s "core_${ID}.snp_sites.aln" \
         -m GTR+ASC \
         -bb 1000 \

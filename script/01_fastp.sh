@@ -17,7 +17,7 @@ for i1 in data/*_1.fq.gz; do
     sample=$(basename "$i1" | cut -d "_" -f3)
 
     # Write command to fastp.txt
-    echo "micromamba run -n quantify fastp \
+    echo "pixi run -e annotate fastp \
         -i \"$i1\" -I \"$i2\" \
         -o result/fastp/trim.${sample}_1.fq.gz \
         -O result/fastp/trim.${sample}_2.fq.gz \

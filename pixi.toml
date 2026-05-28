@@ -1,0 +1,57 @@
+[project]
+name = "penicillium-wgs-pipeline"
+version = "0.1.0"
+description = "Whole Genome Sequencing, Phylogenomics, and Biosynthetic Profiling of Penicillium sp."
+authors = ["Author"]
+channels = ["conda-forge", "bioconda"]
+platforms = ["linux-64", "osx-64", "osx-arm64"]
+
+[dependencies]
+python = ">=3.9"
+wget = "*"
+tar = "*"
+gzip = "*"
+
+[feature.qc.dependencies]
+fastqc = "*"
+fastp = "*"
+bbmap = "*"
+
+[feature.assembly.dependencies]
+megahit = "*"
+spades = "*"
+
+[feature.polish.dependencies]
+pilon = "*"
+bwa = "*"
+sspace_basic = "*"
+bowtie2 = "*"
+samtools = "*"
+seqtk = "*"
+
+[feature.assess.dependencies]
+quast = "*"
+busco = "*"
+multiqc = "*"
+
+[feature.annotate.dependencies]
+funannotate = "*"
+kofamscan = "*"
+interproscan = "*"
+
+[feature.downstream.dependencies]
+antismash = "*"
+iqtree = "*"
+bigscape = "*"
+cd-hit = "*"
+
+[environments]
+qc = ["qc"]
+assembly = ["assembly"]
+polish = ["polish"]
+assess = ["assess"]
+annotate = ["annotate"]
+downstream = ["downstream"]
+
+[tasks]
+download_db = "bash script/download_db.sh"

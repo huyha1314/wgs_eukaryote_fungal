@@ -5,14 +5,16 @@
 #SBATCH --ntasks=1
 #SBATCH --mem=164G
 #SBATCH --cpus-per-task=20
+source config.sh
+
 mkdir -p result/k2_as
 for i1 in result/fastp/*_1.fq.gz; do
     sample=$(basename "$i1" | cut -d "_" -f1)
     i2=${i1/_1.fq.gz/_2.fq.gz}
     echo "Processing sample: $sample"
     # Run Kraken2
-     micromamba run -n bracken kraken2 \
-        --db /mnt/10T2/sepsis/database/k2_index_pluspf \
+     pixi run -e annotate kraken2 \
+        --db ${K2_DB} \
         --threads 20 \
         --report "result/k2_as/${sample}.report.txt" \
         --output "result/k2_as/${sample}.kraken.txt" \

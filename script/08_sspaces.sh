@@ -5,7 +5,9 @@
 #SBATCH --mem=240G
 #SBATCH --output=./log/sspace_auto_%j.out
 
-BASE_DIR="/mnt/10T2/huyha/precisiongene/wgs_pen/result"
+source config.sh
+
+BASE_DIR="${RESULT_DIR}"
 FASTP_DIR="${BASE_DIR}/fastp"
 MEGAHIT_DIR="${BASE_DIR}/megahit_2"
 
@@ -33,7 +35,7 @@ for i in 62 63 64; do
 
     # 5. Run SSPACE
     echo "🧬 Running SSPACE for $i..."
-    micromamba run -n sspace_basic SSPACE_Basic.pl \
+    pixi run -e polish SSPACE_Basic.pl \
         -l "lib_${i}.txt" \
         -s "contigs_${i}.fa" \
         -x 0 -m 32 -k 5 -a 0.7 -b "scaffold_${i}" \

@@ -6,6 +6,8 @@
 #SBATCH --mem=164G
 #SBATCH --cpus-per-task=64
 
+source config.sh
+
 # Ensure log directories exist
 mkdir -p log result/bbduk result/bowtie2 result/k2
 
@@ -17,7 +19,7 @@ for i1 in result/fastp/*_1.fq.gz; do
     echo "Processing sample: $sample"
 
     # --- Step 1: BBDuk quality filtering ---
-    micromamba run -n bbduk bbduk.sh \
+    pixi run -e qc bbduk.sh \
         in1=$i1 \
         in2=$i2 \
         out1=result/bbduk/${sample}_1.fq.gz \
@@ -30,9 +32,9 @@ for i1 in result/fastp/*_1.fq.gz; do
         threads=64
 
     # --- Step 2: Remove human reads with Bowtie2 ---
-    micromamba run -n bowtie2 bowtie2 \
+    pixi run -e polish bowtie2 \
         --threads 64 \
-        -x /mnt/10T2/huyha/db/bowtie2_db/hg38_index \
+        -x ${BOWTIE2_DB} \
         -1 result/bbduk/${sample}_1.fq.gz \
         -2 result/bbduk/${sample}_2.fq.gz \
         --un-conc-gz result/bowtie2/nohuman.${sample}.fq.gz \
@@ -43,8 +45,8 @@ for i1 in result/fastp/*_1.fq.gz; do
     # result/bowtie2/nohuman.${sample}.2.fq.gz
 
     # --- Step 3: Taxonomic classification with Kraken2 ---
-    micromamba run -n bracken kraken2 \
-        --db /mnt/10T2/sepsis/database/k2_index_pluspf \
+    pixi run -e annotate kraken2 \
+        --db ${K2_DB} \
         --paired result/bowtie2/nohuman.${sample}.1.fq.gz result/bowtie2/nohuman.${sample}.2.fq.gz \
         --threads 64 \
         --report result/k2/${sample}.report.txt \
@@ -54,7 +56,7 @@ for i1 in result/fastp/*_1.fq.gz; do
         --confidence 0.1
 
     # --- Step 4: Extract reads of interest from Kraken2 report ---
-    micromamba run -n bracken python extract_kraken_reads.py \
+    pixi run -e annotate python extract_kraken_reads.py \
         -k result/k2/${sample}.kraken.txt \
         -s result/bowtie2/nohuman.${sample}.1.fq.gz \
         -s2 result/bowtie2/nohuman.${sample}.2.fq.gz \

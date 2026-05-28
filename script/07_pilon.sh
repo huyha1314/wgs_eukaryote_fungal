@@ -6,6 +6,8 @@
 #SBATCH --mem=180G
 #SBATCH --cpus-per-task=20
 
+source config.sh
+
 # Create necessary directories
 mkdir -p log result/bwa_pilon
 
@@ -35,35 +37,35 @@ for asm in ${ASM_DIR}/*_assembly/final.contigs.fa; do
     fi
 
     if [[ ! -s ${workdir}/${sample}.sorted.bam ]]; then
-        # 1️⃣ Index the assembly (if not already done)
+        # Index the assembly (if not already done)
         echo "--- Indexing $sample ---"
         if [[ ! -f ${asm}.bwt ]]; then # Check if BWA index exists
-            micromamba run -n bwa bwa index "$asm"
+            pixi run -e polish bwa index "$asm"
         fi
         # FIX 3: Add missing .fai index for Pilon/VCF
         if [[ ! -f ${asm}.fai ]]; then # Check if .fai index exists
-            micromamba run -n bwa samtools faidx "$asm"
+            pixi run -e polish samtools faidx "$asm"
         fi
 
-        # 2️⃣ Align reads to assembly
+        # Align reads to assembly
         echo "--- Aligning reads for $sample ---"
         # FIX 4: Use all 20 threads for samtools sort
-        micromamba run -n bwa bwa mem -t 15 "$asm" "$fq1" "$fq2" | \
-            micromamba run -n bwa samtools sort -@ 10 -o "${workdir}/${sample}.sorted.bam" -
+        pixi run -e polish bwa mem -t 15 "$asm" "$fq1" "$fq2" | \
+            pixi run -e polish samtools sort -@ 10 -o "${workdir}/${sample}.sorted.bam" -
 
-        # 3️⃣ Index BAM file
+        # Index BAM file
         echo "--- Indexing BAM for $sample ---"
-        micromamba run -n bwa samtools index "${workdir}/${sample}.sorted.bam"
+        pixi run -e polish samtools index "${workdir}/${sample}.sorted.bam"
 
     else
         echo "--- Found existing BAM for $sample ---"
     fi
 
-    # 4️⃣ Run Pilon for polishing
+    #  Run Pilon for polishing
     echo "--- Running Pilon for $sample ---"
     
     # The JAVA_OPTS is already exported (see top of script)
-    micromamba run -n pilon java -Xmx150G -jar /home/huyha/micromamba/envs/pilon/share/pilon-1.24-0/pilon.jar \
+    pixi run -e polish java -Xmx150G -jar ${PILON_JAR} \
         --genome "$asm" \
         --frags "${workdir}/${sample}.sorted.bam" \
         --output "${sample}_pilon" \

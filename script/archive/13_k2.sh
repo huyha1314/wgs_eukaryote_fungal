@@ -5,6 +5,8 @@
 #SBATCH --ntasks=1
 #SBATCH --mem=164G
 #SBATCH --cpus-per-task=20
+source config.sh
+
 mkdir -p result/k2
 for i1 in result/fastp/*_1.fq.gz; do
     sample=$(basename "$i1" | cut -d "_" -f1)
@@ -16,8 +18,8 @@ for i1 in result/fastp/*_1.fq.gz; do
     echo "Processing sample: $sample"
 if false; then
     # Run Kraken2
-     micromamba run -n bracken kraken2 \
-        --db /mnt/10T2/sepsis/database/k2_index_pluspf \
+     pixi run -e annotate kraken2 \
+        --db ${K2_DB} \
         --paired "result/bowtie2/nohuman.${sample}.fq.1.gz" "result/bowtie2/nohuman.${sample}.fq.2.gz"  \
         --threads 20 \
         --report "result/k2/${sample}.report.txt" \
@@ -29,7 +31,7 @@ if false; then
 fi
 
     # --- Step 4: Extract reads of interest from Kraken2 report ---
-    micromamba run -n bracken python /mnt/10T2/huyha/KrakenTools/extract_kraken_reads.py \
+    pixi run -e annotate python ${KRAKEN_TOOLS}/extract_kraken_reads.py \
         -r "result/k2/${sample}.report.txt" \
         -k  "result/k2/${sample}.kraken.txt" \
         -s "result/bowtie2/nohuman.${sample}.fq.1.gz" \

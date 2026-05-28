@@ -6,14 +6,16 @@
 #SBATCH --mem=128G
 #SBATCH --cpus-per-task=14
 
+source config.sh
+
 # Create necessary directories
 mkdir -p log result/funannotate
 SLURM_CPUS_PER_TASK=14
-export EGGNOG_DATA_DIR=/mnt/10T2/huyha/db/eggnog_db
-export FUNANNOTATE_DB=/mnt/10T2/huyha/db
-export GENEMARK_PATH=/mnt/10T2/huyha/GeneMark-ETP/bin
-export PATH=$PATH:/mnt/10T2/huyha/signalp-5.0b/bin:/mnt/10T2/huyha/GeneMark-ETP/bin/gmes
-export TRINITYHOME=/home/huyha/micromamba/envs/funannotate/bin/Trinity
+export EGGNOG_DATA_DIR=${EGGNOG_DATA_DIR}
+export FUNANNOTATE_DB=${DB_DIR}
+export GENEMARK_PATH=${GENEMARK_PATH}
+export PATH=$PATH:${SIGNALP_PATH}:${GENEMARK_PATH}/gmes
+export TRINITYHOME=${TRINITYHOME}
 # --- Paths ---
 # This script reads from the Pilon output directory
 PILON_DIR="result/bwa_pilon"
@@ -69,7 +71,7 @@ for polished_asm in ${PILON_DIR}/*/*_pilon.fasta; do
             --species "$SPECIES" \
             --isolate "$sample" \
             --busco_db ascomycota \
-            --protein_evidence /mnt/10T2/huyha/db/protein_evidence/proteins_nr.fasta \
+            --protein_evidence ${PROTEIN_EVI} \
             --cpus ${SLURM_CPUS_PER_TASK}
     fi
    
@@ -81,7 +83,7 @@ antismash_gbk="${predict_dir}/predict_results/Penicillium_sp._$sample.gbk"
 # Check if antiSMASH has already run successfully
 if [[ ! -f "${antismash_out_dir}/index.html" ]]; then
     echo "--- Running antiSMASH for $sample ---"
-    micromamba run -n antismash antismash "$antismash_gbk" \
+    pixi run -e downstream antismash "$antismash_gbk" \
          --output-dir $antismash_out_dir \
          --taxon fungi \
          --cb-knownclusters \

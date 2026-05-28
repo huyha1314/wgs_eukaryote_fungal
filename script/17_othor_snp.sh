@@ -5,6 +5,8 @@
 #SBATCH --mem=480G
 #SBATCH --output=./log/evolution_opt_%j.out
 
+source config.sh
+
 # --- HARDWARE CONFIGURATION ---
 TOTAL_CORES=64
 # For Snippy: Run 6 jobs at once, 10 threads each (60 cores total)
@@ -14,7 +16,7 @@ SNIPPY_THREADS_PER_JOB=10
 ORTHO_THREADS=60
 
 # --- PATHS ---
-BASE_DIR="/mnt/10T2/huyha/precisiongene/wgs_pen"
+BASE_DIR="${BASE_DIR}"
 ANI_DIR="${BASE_DIR}/result/ANI_analysis"
 FUNANNOTATE_DIR="${BASE_DIR}/phy2/funannotate_results" 
 ORTHO_ROOT="${BASE_DIR}/result/ortho"
@@ -33,7 +35,7 @@ run_snippy() {
     local threads=$6
 
     echo "   ⚡ [Parallel Job] Mapping $ref_name vs Sample $sample_id..."
-    micromamba run -n fungal_taxonomy snippy \
+    pixi run -e annotate snippy \
         --cpus "$threads" \
         --outdir "$out_dir" \
         --ref "$sample_genome" \
@@ -83,7 +85,7 @@ for ID in 62 63 64; do
     echo "🌳 Running OrthoFinder (Using $ORTHO_THREADS threads)..."
     # -t: threads for search, -a: threads for gene trees (parallel analysis)
     # We split 60 threads: 45 for search, 15 for analysis to balance load
-    micromamba run -n fungal_taxonomy orthofinder \
+    pixi run -e annotate orthofinder \
         -f "$MY_ORTHO_DIR" \
         -t 45 \
         -a 15 \

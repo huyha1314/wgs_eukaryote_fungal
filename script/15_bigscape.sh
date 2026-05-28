@@ -6,11 +6,13 @@
 #SBATCH --mem=256G
 #SBATCH --cpus-per-task=48
 
+source config.sh
+
 for i in 62 63 64; do
-micromamba run -n bigscape bigscape cluster \
+pixi run -e downstream bigscape cluster \
   -i result/funannotate/trim.$i/predict_out/antimash/gb \
   -o result/bigscape_$i \
-  -p /mnt/10T2/huyha/db/Pfam-A.hmm \
+  -p ${PFAM_DB} \
   -m 3.1 \
   -c 48 \
   --gcf-cutoffs 0.3,0.4,0.5 \

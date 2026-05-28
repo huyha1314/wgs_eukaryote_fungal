@@ -6,6 +6,8 @@
 #SBATCH --mem=64G
 #SBATCH --cpus-per-task=16
 
+source config.sh
+
 # 1. Input/Output Setup
 # Change this to your actual protein fasta file from Funannotate
 i=64
@@ -14,14 +16,14 @@ OUTPUT_DIR="result/kofamscan_$i"
 mkdir -p $OUTPUT_DIR
 
 # 2. Database Paths (Update these if you downloaded them elsewhere!)
-DB_DIR="/mnt/10T2/huyha/db"
+DB_DIR="${DB_DIR}"
 PROFILE="$DB_DIR/profiles"
 KO_LIST="$DB_DIR/ko_list"
 
 # 3. Run KofamScan
 echo "Starting KofamScan on $INPUT_FASTA"
 
-micromamba run -n kofamscan exec_annotation \
+pixi run -e annotate exec_annotation \
   -o $OUTPUT_DIR/kofam_mapper.txt \
   --cpu 16 \
   --profile $PROFILE \
