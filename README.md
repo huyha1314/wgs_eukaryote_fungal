@@ -66,14 +66,21 @@ git clone https://github.com/your-username/penicillium-wgs-pipeline.git
 cd penicillium-wgs-pipeline
 ```
 
-### Step 3: Install Dependencies
+### Step 3: Initialize Project Structure
+Run the initialization script to generate the required folders (`data/`, `result/`, `log/`, `databases/`):
+```bash
+bash init_project.sh
+```
+*Note: Once created, place all your raw `.fastq` or `.fq.gz` sequencing files into the `data/` folder.*
+
+### Step 4: Install Dependencies
 To install all required software environments defined in this project, simply run:
 ```bash
 pixi install
 ```
 *Note: Pixi handles all the environment creation behind the scenes! No more confusing `conda activate` conflicts.*
 
-### Step 4: Configure Pipeline Parameters
+### Step 5: Configure Pipeline Parameters
 All hardcoded paths, thread counts, and memory allocations have been extracted into a central configuration file. 
 Before running the pipeline, open `config.sh` in the repository root and adjust it to match your system resources:
 ```bash
@@ -82,7 +89,7 @@ export THREADS=20
 export MAX_MEMORY="150G"
 ```
 
-### Step 5: Download Databases & Standalone Tools
+### Step 6: Download Databases & Standalone Tools
 Many tools in this pipeline require extensive reference databases to accurately process genomic data. We have provided an automated script, but due to the size of these databases, please ensure your system has adequate storage.
 
 **Required Databases & Approximate Weights:**
@@ -112,7 +119,7 @@ Because this is a comprehensive, production-level WGS pipeline utilizing heavy t
 - **Storage:** **1 TB+ NVMe SSD** 
   *(Fast Read/Write speeds are critical for assembly graphs, BAM sorting, and massive database queries).*
 
-### Step 6: Run the Pipeline
+### Step 7: Run the Pipeline
 The scripts in `script/` are executed using their respective environments. For instance, to run the Quality Control step:
 ```bash
 # Example: Running Quality Control
