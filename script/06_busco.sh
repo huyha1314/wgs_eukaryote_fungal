@@ -1,49 +1,41 @@
 #!/bin/bash
-#SBATCH --job-name=busco_v12
-#SBATCH --output=./log/busco.%j.out
-#SBATCH --error=./log/busco.%j.err
-#SBATCH --ntasks=1
-#SBATCH --cpus-per-task=36    # Increased to match THREADS variable
-#SBATCH --mem=128G            # Rounded for better alignment
 
 source config.sh
 
 set -euo pipefail
 
 # --- Configuration ---
-LINEAGE="eurotiales_odb12"
-THREADS=${SLURM_CPUS_PER_TASK} # Dynamically use SBATCH resources
+THREADS=${THREADS:-20} # Dynamically use resources
 BASE_DIR="${BASE_DIR}"
-OUTDIR="${BASE_DIR}/result/busco_pilon_polish_final"
+OUTDIR="${BASE_DIR}/result/busco_assembly"
 DOWNLOAD_DIR="${BASE_DIR}/busco_downloads"
+ASM_DIR="/worker_data2/huyha/precisiongene/suran_wgs_jul13/WGS_pipeline/results/assembly"
 
 mkdir -p "$OUTDIR" "$DOWNLOAD_DIR"
 cd "$BASE_DIR"
 
 # --- Run Loop ---
-for id in 62 63 64; do
-    IN="${RESULT_DIR}/final_polished/${id}/${id}_final_polished.fasta"
+for asm_dir in ${ASM_DIR}/*_assembly; do
+    sample=$(basename "$asm_dir" _assembly)
+    IN="${asm_dir}/final.contigs.fa"
     
     if [[ ! -s "$IN" ]]; then
         echo "Skipping: $IN (File missing or empty)" >&2
         continue
     fi
 
-    NAME="sspace_${id}_v12"
+    NAME="assembly_${sample}_busco"
     
     # Run BUSCO
     # Added --quiet to keep logs clean for multiple samples
     pixi run -e assess busco -i "$IN" \
           -o "$NAME" \
-          -l "$LINEAGE" \
+          --auto-lineage-euk \
           -m genome \
           -c "$THREADS" \
           --out_path "$OUTDIR" \
           -f --quiet
 
-    echo "Finished ID $id"
+    echo "Finished sample $sample"
 done
 
-# --- Final Step: Generate Comparative Plot ---
-echo "Generating summary plot..."
-generate_plot.py -wd "$OUTDIR"

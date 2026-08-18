@@ -11,10 +11,10 @@ export THREADS=20
 export MAX_MEMORY="150G"
 
 # Databases & Tools
-export DB_DIR="${BASE_DIR}/databases"
+export DB_DIR="/worker_data1/huyha/db"
 
 # Taxonomic & Alignment DBs
-export K2_DB="${DB_DIR}/k2_index_pluspf"
+export K2_DB="${DB_DIR}/kraken2"
 export BOWTIE2_DB="${DB_DIR}/bowtie2_db/hg38_index"
 
 # Annotation DBs

@@ -56,6 +56,16 @@ iqtree = "==2.3.6"
 bigscape = "==2.0.0"
 cd-hit = "==4.8.1"
 
+[feature.report.dependencies]
+quarto = "*"
+r-base = "*"
+r-tidyverse = "*"
+r-dt = "*"
+r-plotly = "*"
+r-jsonlite = "*"
+pandas = ">=3.0.3,<4"
+plotly = ">=6.9.0,<7"
+
 [environments]
 qc = ["qc"]
 assembly = ["assembly"]
@@ -68,6 +78,8 @@ seqkit = ["seqkit"]
 assess = ["assess"]
 annotate = ["annotate"]
 downstream = ["downstream"]
+report = ["report"]
 
 [tasks]
 download_db = "bash script/download_db.sh"
+run-pipeline-local-downstream = "bash script/11_funannotate.sh"
