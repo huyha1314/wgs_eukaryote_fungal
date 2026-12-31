@@ -1,15 +1,39 @@
 # pixi environments
 .pixi/*
 !.pixi/config.toml
-vis/
-temp/
-log/
-busco_downloads*/
+
+# Data, outputs, logs & scratch
 data/
+data
+result/
+results/
+log/
+tmp/
+temp/
+vis/
 multiqc*/
 phy*/
 plasmid/
 protein_evidence/
 report*/
-result/
 ref/
+busco_downloads*/
+
+# Shared / local databases
+db_pathogen/
+db_pathogen
+snpeff_data/
+
+# Python / tool artifacts
+__pycache__/
+*.pyc
+*.log
+*.zip
+*.xlsx
+*.html
+!templates/header_footer/*.html
+genome.fixedproducts
+fastp.txt
+
+# Sample-specific files (never commit patient/isolate IDs)
+*FT100127930*

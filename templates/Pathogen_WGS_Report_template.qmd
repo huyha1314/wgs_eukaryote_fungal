@@ -1,0 +1,645 @@
+---
+title: "Whole-Genome Pathogen Report"
+subtitle: "Fungal Pathogen Whole-Genome Sequencing & Antifungal Resistance Analysis"
+date: "2026-12-30"
+number-sections: true
+highlight-style: pygments
+format:
+  html:
+    toc: true
+    toc-title: Contents
+    toc-depth: 3
+    embed-resources: true
+    include-in-header:
+      - text: |
+          <style>
+          body {
+            font-family: "Segoe UI", Arial, sans-serif;
+            color: #1f2937;
+            line-height: 1.55;
+          }
+          h1, h2, h3 {
+            color: #1A5276;
+          }
+          .method-box {
+            background-color: #f4f7fa;
+            border-left: 4px solid #1A5276;
+            padding: 10px 14px;
+            margin: 10px 0 10px 0;
+            border-radius: 0 6px 6px 0;
+            font-size: 0.95em;
+          }
+          .result-box {
+            background-color: #eef9f6;
+            border-left: 4px solid #148F77;
+            padding: 10px 14px;
+            margin: 10px 0 14px 0;
+            border-radius: 0 6px 6px 0;
+            font-size: 0.95em;
+          }
+          .figure-caption, figcaption {
+            font-size: 0.88em;
+            color: #4b5563;
+            margin-top: 6px;
+          }
+          table.dataTable tbody td {
+            font-size: 13px;
+            padding: 6px 10px;
+          }
+          .dataTables_wrapper {
+            margin: 12px 0 18px 0;
+          }
+          .panel-tabset .nav-link.active {
+            color: #148F77;
+            font-weight: bold;
+            border-bottom: 2px solid #148F77;
+          }
+          </style>
+    include-before-body:
+      - file: header_footer/header1.html
+    include-after-body:
+      - file: header_footer/footer1.html
+    grid:
+      body-width: 1200px
+      sidebar-width: 258px
+    code-fold: false
+    code-tools: false
+execute:
+  echo: false
+  warning: false
+  message: false
+---
+
+```{r setup}
+library(DT)
+library(jsonlite)
+
+master <- fromJSON("results_master.json", simplifyDataFrame = TRUE)
+
+pg_dt <- function(df, page_len = 25, scroll_x = FALSE, auto_width = TRUE, paging = FALSE, searching = FALSE, escape = TRUE) {
+  DT::datatable(
+    df,
+    rownames = FALSE,
+    escape = escape,
+    class = "stripe hover compact cell-border",
+    options = list(
+      pageLength = page_len,
+      paging = paging,
+      searching = searching,
+      info = paging,
+      scrollX = scroll_x,
+      autoWidth = auto_width,
+      dom = if (paging) "frtip" else "t",
+      initComplete = JS(
+        "function(settings, json) {",
+        "  $(this.api().table().header()).css({",
+        "    'background-color': '#148F77',",
+        "    'color': '#ffffff',",
+        "    'font-family': 'Arial, sans-serif',",
+        "    'font-size': '13px',",
+        "    'font-weight': 'bold'",
+        "  });",
+        "}"
+      )
+    )
+  )
+}
+```
+
+::: {#exec-summary .callout-important}
+## Executive Clinical & Diagnostic Summary
+
+* **Confirmed Organism:** **`r master$sample_id`** is a **clonal *Cryptococcus neoformans* × *Cryptococcus deneoformans* hybrid (VNIII, αADα)** — a rare, naturally occurring fungal strain carrying **two distinct parental genomes** inside a single cell (one from serotype A and one from serotype D).
+* **Sample Quality & Decontamination:** Raw sequencing contained **15.21% *Ralstonia* spp.** (a common laboratory reagent "kitome" contaminant). After targeted digital removal, genome GC content returned cleanly from **51.14% to 48.68%**, leaving **4.21 million high-quality fungal read pairs** (~52× total diploid depth).
+* **Key Chromosome Finding (Fluconazole Watch):** **26 of 28 chromosomes** are normal, but **Chromosome 1** shows a partial extra copy on the **D subgenome** (`CN = 1.42`) paired with a reciprocal segment shift on the **A subgenome**. This increases the combined copy number of the drug-efflux pump gene **`AFR1` to 2.35** (vs. normal 2.00) — a known genomic risk factor for **fluconazole heteroresistance**.
+* **Antifungal Drug Resistance Profile:** **Zero known resistance-causing point mutations** were detected across **35 antifungal resistance genes** on both subgenomes (100% agreement between **FungAMR** and **ChroQueTas v1.0.1**), and **11 of 12** flucytosine/DNA-repair genes are fully intact. Note that all *Cryptococcus* species are **intrinsically resistant to echinocandins**.
+* **Clinical Caveat:** Whole-genome sequencing is a high-resolution diagnostic complement, **not a replacement for phenotypic antifungal susceptibility testing (CLSI/EUCAST MIC)**. Given the `AFR1` copy-number elevation, phenotypic monitoring for fluconazole response is recommended.
+:::
+
+::: {.callout-tip collapse="true"}
+## Quick Clinical & Laboratory Glossary (Plain-Language Guide)
+
+| Term | Plain-Language Meaning |
+| :--- | :--- |
+| **Allodiploid Hybrid** | A single fungal cell that contains two complete, slightly different genomes inherited from two related parent species (*C. neoformans* + *C. deneoformans*). |
+| **Subgenome A vs. Subgenome D** | The two halves of this hybrid's genome: **Subgenome A** comes from *C. neoformans* (serotype A, VNI), while **Subgenome D** comes from *C. deneoformans* (serotype D, VNIV). |
+| **Kitome Contamination** | Trace DNA from bacteria (here, *Ralstonia* spp.) introduced by laboratory extraction kits or reagents rather than the patient sample; removed bioinformatically before assembly. |
+| **De Novo Assembly & N50** | Reconstructing the genome puzzle from short sequencing reads without a template. **N50** is the contig length where half the genome sits in pieces of that size or longer (higher = more continuous). |
+| **FastANI** | Average Nucleotide Identity — a fast whole-genome similarity score. Values **>98%** indicate very close match to a reference species. |
+| **MLST & Mating Type** | **MLST** profiles 7 standard fungal "barcode" genes to confirm lineage; **Mating Type** (`MATα` / `MATa`) identifies the sexual compatibility locus (`αADα` means both parental subgenomes carry `MATα`). |
+| **CNV / Aneuploidy** | Copy-number variation — having more or fewer copies of a gene or whole chromosome than expected (`1.0` per subgenome, or `2.0` combined in an allodiploid hybrid). |
+| **LOH (Loss of Heterozygosity)** | When a segment of one parental subgenome is lost and replaced by a copy from the other parental subgenome (here shifting part of **H99 Chr 1L** toward **JEC21**). |
+| **Fluconazole Heteroresistance** | A reversible stress response where a small subpopulation of fungal cells survives higher fluconazole doses, often linked to extra copies of **Chromosome 1** and the **`AFR1`** efflux pump gene. |
+| **Intrinsic Resistance** | Built-in drug resistance shared by all members of a species (for *Cryptococcus*, **echinocandins** such as caspofungin/micafungin are naturally ineffective). |
+:::
+
+# Project Workflow
+
+End-to-end eukaryotic pathogen whole-genome sequencing workflow tailored for **allodiploid fungal hybrids**, from raw MGI paired-end reads through clinical reporting. Click any step below to expand a plain-English summary.
+
+::: {.callout-note collapse="true"}
+## 1. Quality Control & Kitome Decontamination
+Adapter trimming (**fastp**), low-complexity filtering (**BBDuk**), human host read removal (**Bowtie2**), and species-level taxonomic gating (**Kraken2**) to isolate clean *Cryptococcus* reads.
+:::
+
+::: {.callout-note collapse="true"}
+## 2. De Novo Hybrid Assembly & Subgenome Separation
+Assembling clean fungal reads with **SPAdes**, iterative base-level polishing with **Pilon**, and splitting assembled contigs into **Subgenome A** (H99-like) and **Subgenome D** (JEC21-like) using **minimap2**.
+:::
+
+::: {.callout-note collapse="true"}
+## 3. Species Identification, Hybrid Proof & Mitochondrial Typing
+Confirming hybrid identity using five orthogonal checks: **FastANI**, competitive 28-chromosome read mapping, **MLST** (7-locus allele split), **MAT** locus depth (`αADα`), and mitochondrial genome reconstruction.
+:::
+
+::: {.callout-note collapse="true"}
+## 4. Chromosome Copy Number (CNV) & Aneuploidy Screening
+Measuring GC-corrected sequencing depth in 5 kb and 1 kb windows across all 28 parental chromosomes to detect extra/missing chromosomes and reciprocal **Chr 1L** shifts affecting `ERG11` and `AFR1`.
+:::
+
+::: {.callout-note collapse="true"}
+## 5. Dual-Subgenome Antifungal Resistance & Structural Integrity
+Calling SNVs/indels independently on Subgenome A and Subgenome D (**FreeBayes** + **SnpEff**), cross-checking against **FungAMR/AFRbase** and **ChroQueTas v1.0.1**, and screening 12 flucytosine/DNA-repair genes for deletions.
+:::
+
+::: {.callout-note collapse="true"}
+## 6. Gene Annotation & Virulence Repertoire
+Predicting protein-coding genes and tRNAs (**Funannotate**), assigning pathways/functions (**Pfam**, **KofamScan**, **MEROPS**, **CAZyme**), and profiling **29 core virulence genes** plus proteome-wide **PHI-base v4.19** hits.
+:::
+
+::: {.callout-note collapse="true"}
+## 7. Core-SNP Phylogenomics & Clinical Reporting
+Reconstructing a **19-taxon maximum-likelihood phylogeny** (**IQ-TREE2**) across 9.92 Mb of core sequence, with dedicated SubA and SubD trees, integrated into this standalone report and companion Excel workbook.
+:::
+
+# Bioinformatic Workflow
+
+```{mermaid}
+%%{init: {'themeVariables': { 'fontSize': '13px'}, 'flowchart': {'nodeSpacing': 28, 'rankSpacing': 38}}}%%
+flowchart TD
+    Raw[("Raw MGI FASTQ Reads<br/>(5.23M pairs)")]
+    QC["1. Trim & Filter<br/>(fastp + BBDuk)"]
+    Host["2. Host & Kitome Removal<br/>(Bowtie2 + Kraken2)"]
+    CleanCheck{"QC Gate<br/>4.21M Fungal Pairs<br/>GC 48.68%"}
+
+    Asm["3. De Novo Assembly & Polish<br/>(SPAdes + Pilon)"]
+    Split["4. Hybrid Subgenome Split<br/>(SubA: H99 | SubD: JEC21)"]
+    HybridID["5. Hybrid Proof<br/>(FastANI + MLST + MAT + MT)"]
+
+    CNV["6. 28-Chr CNV & Aneuploidy<br/>(GC-Norm 5kb / 1kb Depth)"]
+    AFR["7. Dual-Subgenome AFR<br/>(FreeBayes + SnpEff + FungAMR<br/>+ ChroQueTas v1.0.1)"]
+    SV["8. 5-FC / MMR Deletion Screen<br/>(3-Layer Depth + Soft-Clips)"]
+    Ann["9. Annotation & Virulence<br/>(Funannotate + KofamScan<br/>+ 29-Gene Panel + PHI-base)"]
+    Phylo["10. Core-SNP Phylogenomics<br/>(IQ-TREE2, 19 Taxa)"]
+
+    Report["11. Integrated Synthesis<br/>(results_master.json + 5 Figures<br/>+ 9-Tab Excel)"]
+    Output[("Standalone Clinical Report<br/>& Deliverables")]
+
+    Raw --> QC --> Host --> CleanCheck
+    CleanCheck --> Asm --> Split
+    Split --> HybridID
+    CleanCheck --> CNV
+    CleanCheck --> AFR
+    CleanCheck --> SV
+    Split --> Ann
+    Split --> Phylo
+    HybridID & CNV & AFR & SV & Ann & Phylo --> Report --> Output
+
+    classDef input fill:#2b2d42,color:#fff,stroke:none
+    classDef process fill:#edf2f4,stroke:#8d99ae,color:#2b2d42
+    classDef check fill:#ffddd2,stroke:#e29578,color:#2b2d42
+    classDef output fill:#148F77,stroke:#0f6a58,color:#fff,stroke-width:2px
+
+    class Raw input
+    class QC,Host,Asm,Split,HybridID,CNV,AFR,SV,Ann,Phylo,Report process
+    class CleanCheck check
+    class Output output
+```
+
+# Methods
+
+Paired-end MGI sequencing reads from clinical isolate **`r master$sample_id`** were trimmed for adapters and low-quality bases using **fastp**, complexity-filtered with **BBDuk**, depleted of human host reads using **Bowtie2** (GRCh38), and taxonomically screened with **Kraken2** (`k2_pluspf`) to exclude bacterial kitome contamination prior to assembly. Clean fungal reads were assembled *de novo* with **SPAdes**, polished iteratively with **Pilon**, and partitioned into **Subgenome A** (*C. neoformans* H99-like) and **Subgenome D** (*C. deneoformans* JEC21-like) contigs with **minimap2**. Hybrid status was verified by **FastANI**, competitive read mapping to the combined 28-chromosome H99+JEC21 reference, 7-locus **MLST**, mating-type (`MATα`/`MATa`) coverage, and mitochondrial genome reconstruction. GC-corrected copy-number variation (CNV) was quantified across 5 kb and 1 kb windows to detect aneuploidy and reciprocal loss of heterozygosity (LOH). Dual-subgenome variant calling (**FreeBayes** + **SnpEff**) targeted a curated **35-gene antifungal resistance (AFR) panel** cross-referenced against **FungAMR/AFRbase** and independently validated using **ChroQueTas v1.0.1**, complemented by a 3-layer structural deletion screen of 12 flucytosine/DNA-repair genes. Structural and functional annotation was performed with **Funannotate** (**Pfam**, **MEROPS**, **CAZyme**), **KofamScan**, a **29-gene virulence panel**, and **DIAMOND blastp** against **PHI-base v4.19**. Core-SNP maximum-likelihood phylogenies (19-taxon species-complex tree plus dedicated SubA and SubD trees) were inferred with **IQ-TREE2** using `TVM+F+I+R6` and 1,000 SH-aLRT/UFBoot replicates. All quantitative outputs were exported to a single source-of-truth file (`results_master.json`) and rounded with `ROUND_HALF_UP`.
+
+# Quality Control & Contamination Removal
+
+::: {.method-box}
+**Method:** Raw reads passed through sequential **fastp** trimming, **BBDuk** entropy filtering, **Bowtie2** human read depletion, and **Kraken2** fungal classification gate (`k2_pluspf`) to remove non-fungal background before assembly.
+:::
+
+::: {.result-box}
+**Main Result:** Kraken2 revealed **16.81% bacterial contamination**, dominated by **15.21% *Ralstonia* spp.** (classic laboratory extraction kitome). Removing non-fungal reads shifted GC content cleanly from **51.14% → 48.68%** (matching reference *Cryptococcus* ~48.3%) and retained **4.21 million high-quality fungal read pairs** (`Q30 = 97.50%`).
+:::
+
+![Figure 1. Phase 1 quality control, MGI adapter trimming, GC% restoration, and Kraken2 species composition showing removal of 15.21% *Ralstonia* kitome contamination.](figures/fig1_qc_and_decontamination.png){width=100%}
+
+```{r tbl-qc}
+qc_df <- data.frame(
+  Stage = c("Raw (data/)", "fastp (MGI Trim)", "BBDuk (Entropy)", "Bowtie2 (NoHuman)", "Kraken2 (Fungal Decontam)"),
+  `Read Pairs` = format(c(5226168, 5102955, 5102658, 5095410, 4211340), big.mark = ","),
+  `Total Bases (Mb)` = sprintf("%.1f", c(5226168, 5102955, 5102658, 5095410, 4211340) * 2 *
+    c(master$qc$stages$raw$weighted_avg_len,
+      master$qc$stages$fastp$weighted_avg_len,
+      master$qc$stages$bbduk$weighted_avg_len,
+      master$qc$stages$clean_nohuman$weighted_avg_len,
+      master$qc$stages$clean_fungal$weighted_avg_len) / 1e6),
+  `Weighted GC (%)` = sprintf("%.2f", c(
+    master$qc$stages$raw$weighted_gc_pct,
+    master$qc$stages$fastp$weighted_gc_pct,
+    master$qc$stages$bbduk$weighted_gc_pct,
+    master$qc$stages$clean_nohuman$weighted_gc_pct,
+    master$qc$stages$clean_fungal$weighted_gc_pct
+  )),
+  `R1 Q30 (%)` = sprintf("%.2f", c(
+    master$qc$stages$raw$r1_q30_pct,
+    master$qc$stages$fastp$r1_q30_pct,
+    master$qc$stages$bbduk$r1_q30_pct,
+    master$qc$stages$clean_nohuman$r1_q30_pct,
+    master$qc$stages$clean_fungal$r1_q30_pct
+  )),
+  `R2 Q30 (%)` = sprintf("%.2f", c(
+    master$qc$stages$raw$r2_q30_pct,
+    master$qc$stages$fastp$r2_q30_pct,
+    master$qc$stages$bbduk$r2_q30_pct,
+    master$qc$stages$clean_nohuman$r2_q30_pct,
+    master$qc$stages$clean_fungal$weighted_avg_len * 0 + master$qc$stages$clean_fungal$r2_q30_pct
+  )),
+  check.names = FALSE
+)
+pg_dt(qc_df)
+```
+
+# Species Identification, Hybrid Confirmation & Assembly
+
+::: {.method-box}
+**Method:** Clean fungal reads were assembled with **SPAdes**, polished with **Pilon**, partitioned into parental subgenomes via **minimap2**, and evaluated by **FastANI**, competitive 28-chromosome mapping, 7-locus **MLST**, mating-type locus depth, and mitochondrial assembly.
+:::
+
+::: {.result-box}
+**Main Result:** Five independent genomic lines of evidence confirm a **clonal *C. neoformans* × *C. deneoformans* VNIII αADα allodiploid hybrid**:
+
+1. **Balanced Double-Size Assembly:** **36.88 Mb** total (4,175 contigs, N50 = **25.46 kb**, **0.00 N's/100 kb**, GC = **48.88%**) splits evenly into **17.71 Mb Subgenome A** (1,371 contigs) and **17.56 Mb Subgenome D** (1,316 contigs), plus 1.61 Mb shared/ambiguous sequence.
+2. **Dual High-Identity FastANI:** Simultaneously matches *C. neoformans* H99 (**98.77%**) and *C. deneoformans* JEC21 (**98.36%**), far above *C. gattii* complex outgroups (~86.1–86.2%).
+3. **All 7 MLST Loci Doubled:** Dual **A + D** alleles recovered at every standard ISHAM MLST marker (`CAP59`, `GPD1`, `IGS1`, `LAC1`, `PLB1`, `SOD1`, `URA5`).
+4. **Mating Type `αADα`:** Both parental `MATα` loci are present at ~2× haploid depth; all 4 `MATa` markers are completely absent.
+5. **Single Recombinant Mitochondrial Genome:** One chimeric **~24.1 kb** AD hybrid mitochondrial genome reconstructed.
+:::
+
+```{r tbl-fastani}
+fa <- master$fastani
+ref_names <- c(
+  "GCF_000149245.1.fna" = "Cryptococcus neoformans H99 (VNI — Serotype A)",
+  "GCF_000091045.1.fna" = "Cryptococcus deneoformans JEC21 (VNIV — Serotype D)",
+  "GCF_002954075.1.fna" = "Cryptococcus deuterogattii R265 (VGII — Outgroup)",
+  "GCF_000185945.1.fna" = "Cryptococcus gattii WM276 (VGI — Outgroup)"
+)
+fa_df <- data.frame(
+  `Reference Genome` = unname(ref_names[fa$reference]),
+  `Accession` = sub("\\.fna$", "", fa$reference),
+  `FastANI (%)` = sprintf("%.2f", fa$ani_pct),
+  `Matched Fragments` = sprintf("%s / %s (%.1f%%)", format(fa$matched_fragments, big.mark=","), format(fa$total_fragments, big.mark=","), fa$aligned_frac_pct),
+  check.names = FALSE
+)
+pg_dt(fa_df)
+```
+
+*Detailed 7-locus MLST BLAST hits, `MATα`/`MATa` per-marker coverage, and competitive chromosome mapping metrics are provided in **Excel Workbook Tab `04_MLST_MAT_FastANI`**.*
+
+# Chromosome Copy Number & Aneuploidy
+
+::: {.method-box}
+**Method:** Sequencing reads were mapped competitively against the combined 28-chromosome reference (14 H99 + 14 JEC21 chromosomes) and normalized for GC bias in 5 kb and 1 kb sliding windows (`CN = 1.0` = normal haploid copy per subgenome; `2.0` combined).
+:::
+
+::: {.result-box}
+**Main Result:** **26 of 28 chromosomes** show clean, balanced haploid copy number (`~1.0` each; baseline **25.7×** SubA, **26.3×** SubD). The **single notable abnormality** is on **Chromosome 1**:
+
+* **Whole JEC21 Chr 1 mosaic gain:** Elevated to **`CN = 1.42`**.
+* **Reciprocal H99 Chr 1L mosaic LOH (0–0.4 Mb):** Shifts `H99_ERG11` down to **`0.53`** while `JEC21_ERG11` rises to **`1.51`** (**combined `ERG11` CN = `2.04`**, net balanced).
+* **Net `AFR1` Efflux-Pump Elevation:** `H99_AFR1` remains **`1.00`** while `JEC21_AFR1` rises to **`1.36`** (**combined `AFR1` CN = `2.35`**) — an established mechanism associated with **fluconazole heteroresistance**.
+:::
+
+![Figure 2. GC-corrected copy number across all 28 parental chromosomes (5 kb windows) with zoomed Chromosome 1 overlay highlighting reciprocal Chr 1L A→D LOH and elevated total `AFR1` copy number (`2.35`).](figures/fig2_karyotype_cnv_28chr.png){width=100%}
+
+*Full per-chromosome depth, GC-normalized CN, and heterozygosity statistics for all 28 nuclear chromosomes + mitochondrial contigs are provided in **Excel Workbook Tab `03_Hybrid_28Chr_CNV`**.*
+
+# Phylogenetic Analysis
+
+::: {.method-box}
+**Method:** Core-genome SNPs were called across a **19-taxon *Cryptococcus* species-complex panel** (**9.92 Mb core alignment**, **1.78 million bi-allelic SNPs**) and inferred with **IQ-TREE2** (`TVM+F+I+R6`, 1,000 SH-aLRT / UFBoot replicates), alongside dedicated Subgenome A (14.12 Mb) and Subgenome D (14.28 Mb) trees.
+:::
+
+::: {.result-box}
+**Main Result:** Every major node resolves with **100/100 statistical support**. **Subgenome A** clusters inside *C. neoformans* **VNI** (closest to reference strain **C8**, 22.9k SNPs; **H99**, 30.2k SNPs), whereas **Subgenome D** branches as a **distinct basal wild *C. deneoformans* VNIV lineage** (~71.5k SNPs from JEC21 and all lab reference strains). Full italic scientific species names and a color-coded lineage key are displayed in Figure 3 for rapid non-specialist interpretation.
+:::
+
+![Figure 3. Dual-subgenome core-SNP maximum-likelihood phylogeny (Panel A, 19 taxa with full scientific species names and color key) and closest reference pairwise core-SNP distances (Panel B). Reference labels PMHc1023 and MW-RSA852 were corrected to VNII based on pairwise core-SNP distance.](figures/fig3_phylogenomics_dual_subgenome.png){width=100%}
+
+*Detailed core-alignment metrics, best-fit models, and top pairwise SNP distances are provided in **Excel Workbook Tab `09_Funannotate_Kofam_Phylo`**.*
+
+# Antifungal Drug Resistance (AFR) & Gene Integrity
+
+::: {.callout-note}
+## Why Fungal AMR Analysis Differs from Bacterial AMR
+Unlike bacteria (where resistance is often carried on mobile plasmids detected by gene-presence tools such as ResFinder or AMRFinderPlus), fungal resistance usually arises from **point mutations, promoter changes, or extra chromosome copies of native genes**. Our fungal pipeline therefore evaluates **4 complementary layers**: (1) **FungAMR / ChroQueTas** curated protein mutations, (2) dual-subgenome **FreeBayes / SnpEff / AFRbase** variant calling, (3) **1 kb upstream promoter** scanning, and (4) whole-chromosome **CNV / LOH / aneuploidy** plus **5-FC** deletion screening.
+:::
+
+::: {.method-box}
+**Method:** SNVs and small indels were called independently on **Subgenome A** and **Subgenome D** (**FreeBayes** + **SnpEff**) across a curated **35-gene AFR panel**, cross-referenced against **FungAMR/AFRbase** positive-polarity resistance tiers (1–7), checked across **1 kb upstream promoters**, and independently validated with **ChroQueTas v1.0.1**. Twelve flucytosine (5-FC) and DNA mismatch-repair (MMR) genes underwent an additional 3-layer deletion/transposon integrity screen (read depth, assembly coverage, and soft-clipped breakpoints).
+:::
+
+::: {.result-box}
+**Main Result:** **Zero known resistance-causing point mutations** were identified in either subgenome (**100% concordance** between FungAMR/AFRbase and ChroQueTas v1.0.1; neutral lineage polymorphism `ERG11 I99V` is also absent). Promoter scanning confirmed **0 upstream variants** at `ERG11`, `FUR1`, and `MDR1`, and **0 indels ≥5 bp** at `AFR1`, `FCY1`, `FCY2`, `UXS1`, and `FKS1` (only 4 loci carried a single small upstream indel; 0 tandem duplications). **11 of 12** 5-FC/MMR genes are completely intact (`URA6` shows 5 minor soft-clips but 100% assembled coverage and normal CN). Four single-subgenome `HIGH`-impact variants are **complemented by an intact, non-LoF homeolog** in the opposite subgenome. Because of the **`AFR1` copy-number gain (2.35)** and intrinsic *Cryptococcus* echinocandin resistance, **WGS must be paired with phenotypic MIC testing**.
+:::
+
+```{r tbl-afr-summary}
+afr_clin <- data.frame(
+  `Priority / Status` = c(
+    '<span style="background:#C0392B;color:white;padding:3px 8px;border-radius:4px;font-weight:bold;white-space:nowrap;">1. INTRINSIC RESISTANCE</span>',
+    '<span style="background:#D35400;color:white;padding:3px 8px;border-radius:4px;font-weight:bold;white-space:nowrap;">2. WATCH (CNV / LOH)</span>',
+    '<span style="background:#1E8449;color:white;padding:3px 8px;border-radius:4px;font-weight:bold;white-space:nowrap;">3. NO RESISTANCE DETECTED</span>',
+    '<span style="background:#1E8449;color:white;padding:3px 8px;border-radius:4px;font-weight:bold;white-space:nowrap;">4. NO RESISTANCE DETECTED</span>'
+  ),
+  `Antifungal Class` = c(
+    "<b>Echinocandins</b>",
+    "<b>Azoles</b>",
+    "<b>Pyrimidine Analogs</b>",
+    "<b>Polyenes</b>"
+  ),
+  `Specific Clinical Drugs` = c(
+    "<b>Caspofungin, Micafungin, Anidulafungin</b>",
+    "<b>Fluconazole</b> <i>(primary watch)</i>, <b>Voriconazole, Itraconazole, Posaconazole, Isavuconazole</b>",
+    "<b>Flucytosine (5-FC)</b>",
+    "<b>Amphotericin B</b>"
+  ),
+  `Key Target Genes` = c(
+    "<code>FKS1, CDC50, CNA1, CNB1</code>",
+    "<code>AFR1, ERG11, AFR2, PDR6, MDR1, ERG3, SRE1, HAP2/3/5</code>",
+    "<code>FCY1, FCY2, FUR1, UXS1, URA6, NRG1, UGD1, BCK1, RAN1, DPB2</code> (+ MMR <code>MSH2, MLH1, PMS1</code>)",
+    "<code>ERG2, ERG3, ERG5, ERG6, ERG11, ERG24, ERG25, CDC50</code>"
+  ),
+  `Point Mutations + 1 kb Promoter` = c(
+    "N/A (intrinsic; <code>FKS1</code> 0 promoter indels)",
+    "<b>0</b> FungAMR/ChroQueTas drivers; <b>0</b> <code>ERG11</code>/<code>MDR1</code> promoter variants &amp; <b>0</b> <code>AFR1</code> promoter indels",
+    "<b>0</b> FungAMR/ChroQueTas drivers; <b>0</b> <code>FUR1</code> promoter variants",
+    "<b>0</b> FungAMR/ChroQueTas drivers; <b>0</b> <code>ERG11</code> promoter variants"
+  ),
+  `CNV / Gene Integrity & Clinical Action` = c(
+    "<b>Do NOT use clinically</b>; all <i>Cryptococcus</i> spp. are naturally resistant regardless of genotype.",
+    "<b>Elevated <code>AFR1</code> total CN = <code>2.35</code></b> (mosaic JEC21 Chr 1 gain <code>1.42</code>) + <code>ERG11</code> Chr 1L LOH (<code>2.04</code>). <b>Monitor for fluconazole heteroresistance via MIC.</b>",
+    "<b>11/12 genes fully intact</b> (<code>URA6</code> 100% assembled, CN 1.09); no deletion/TE disruption or hypermutator. Confirm by MIC.",
+    "No known ergosterol-pathway LoF mutations detected. Confirm by MIC."
+  ),
+  `_row_bg` = c("#FDEDEC", "#FEF5E7", "#FFFFFF", "#F9FBFC"),
+  check.names = FALSE
+)
+
+DT::datatable(
+  afr_clin,
+  rownames = FALSE,
+  escape = FALSE,
+  class = "stripe hover compact cell-border",
+  options = list(
+    paging = FALSE,
+    searching = FALSE,
+    info = FALSE,
+    scrollX = TRUE,
+    autoWidth = FALSE,
+    dom = "t",
+    columnDefs = list(list(visible = FALSE, targets = 6)),
+    initComplete = JS(
+      "function(settings, json) {",
+      "  $(this.api().table().header()).css({",
+      "    'background-color': '#148F77',",
+      "    'color': '#ffffff',",
+      "    'font-family': 'Arial, sans-serif',",
+      "    'font-size': '13px',",
+      "    'font-weight': 'bold'",
+      "  });",
+      "}"
+    )
+  )
+) |>
+  DT::formatStyle(
+    "_row_bg",
+    target = "row",
+    backgroundColor = DT::styleEqual(
+      c("#FDEDEC", "#FEF5E7", "#FFFFFF", "#F9FBFC"),
+      c("#FDEDEC", "#FEF5E7", "#FFFFFF", "#F9FBFC")
+    )
+  )
+```
+
+![Figure 4. Dual-subgenome status across the 35-gene antifungal resistance panel ordered by clinical priority first (Panel A: Echinocandin intrinsic resistance at top, Chr 1 watch &amp; single-subgenome HIGH* calls below; 0 FungAMR drivers) and 3-layer deletion/structural integrity screen across 12 flucytosine and MMR genes (Panel B).](figures/fig4_afr_and_sv_profile.png){width=100%}
+
+*All **123 variant rows** (sorted by clinical priority, with specific clinical drug names and 1 kb promoter indel counts) and the full **12-gene 5-FC/MMR integrity table** are available in **Excel Workbook Tabs `05_AFR_35Gene_DualSubgenome` and `06_5FC_SV_Integrity`**.*
+
+# Genome Annotation & Virulence Profile
+
+::: {.method-box}
+**Method:** The polished allodiploid assembly was annotated with **Funannotate** (combining **Pfam**, **MEROPS** proteases, and **CAZyme** profiles) and **KofamScan** (KEGG orthologs). Virulence was assessed against a curated **29-gene *Cryptococcus* virulence panel** and proteome-wide **DIAMOND blastp** searches against **PHI-base v4.19** (≥50% identity, ≥60% coverage).
+:::
+
+::: {.result-box}
+**Main Result:** **13,788 genes** were predicted (**13,535 protein-coding mRNAs** + **253 tRNAs**), distributed almost identically across **Subgenome A (6,605)** and **Subgenome D (6,535)** (648 ambiguous). Functional profiling recovered **9,569 Pfam**, **6,363 KofamScan** (2,977 unique KOs), **394 MEROPS proteases**, and **347 CAZymes**. **All 29/29 core virulence genes** (capsule, melanin, thermotolerance, iron/copper homeostasis, invasion) are **≥95% complete on both subgenomes**, supported by **944 PHI-base v4.19 hits** (*C. neoformans* top species, `n = 402`).
+:::
+
+![Figure 5. Funannotate gene and functional annotation counts (Panel A), 29-gene curated virulence panel completeness across both subgenomes (Panel B), and proteome-wide PHI-base v4.19 hits grouped by phenotype (Panel C).](figures/fig5_genome_annotation_and_virulence.png){width=100%}
+
+*Complete **29-gene virulence records** and all **944 PHI-base hits** are provided in **Excel Workbook Tabs `07_Virulence_29Gene` and `08_PHIbase_Proteome_944`**.*
+
+# Conclusion
+
+## 📊 Sample Summary Table
+
+```{r tbl-conclusion}
+sum_df <- data.frame(
+  Feature = c(
+    "Sample ID",
+    "Confirmed Organism",
+    "Subgenome A / Subgenome D Lineage",
+    "Mating Type / Mitochondrial Genome",
+    "Raw / Clean Fungal Read Pairs",
+    "Contaminant Removed (Kraken2)",
+    "Polished Assembly Size / N50 / N's",
+    "Subgenome Partition (SubA / SubD / Ambig.)",
+    "FastANI (H99 / JEC21)",
+    "Chromosome Copy Number / Aneuploidy",
+    "Key Drug-Gene Total Copy Number",
+    "Known AFR Point Mutations (FungAMR / ChroQueTas)",
+    "5-FC / MMR Structural Integrity",
+    "Intrinsic Resistance",
+    "Funannotate Genes (mRNA / tRNA)",
+    "Core Virulence Panel / PHI-base v4.19"
+  ),
+  Value = c(
+    "`r master$sample_id`",
+    "Cryptococcus neoformans × Cryptococcus deneoformans (VNIII αADα Hybrid)",
+    "SubA: C. neoformans VNI (closest to C8) | SubD: basal wild C. deneoformans VNIV",
+    "αADα (MATα only, ~2× depth) | Single chimeric ~24.1 kb AD hybrid mitogenome",
+    "5,226,168 raw → 4,211,340 clean fungal pairs (GC 51.14% → 48.68%, Q30 97.50%)",
+    "16.81% Bacteria (15.21% Ralstonia spp. laboratory kitome removed)",
+    "36.88 Mb (4,175 contigs) | N50 = 25.46 kb | 0.00 N's per 100 kb | GC 48.88%",
+    "17.71 Mb SubA (1,371 contigs) | 17.56 Mb SubD (1,316 contigs) | 1.61 Mb Ambig.",
+    "98.77% vs. H99 (VNI) | 98.36% vs. JEC21 (VNIV)",
+    "26/28 normal | Whole JEC21 Chr 1 gain (CN=1.42) + reciprocal H99 Chr 1L LOH",
+    "ERG11 total CN = 2.04 (0.53 A + 1.51 D) | AFR1 total CN = 2.35 (1.00 A + 1.36 D)",
+    "0 known resistance driver mutations (100% concordant; ERG11 I99V absent)",
+    "11/12 genes INTACT (URA6: 5 soft-clips, 100% assembled)",
+    "Echinocandins (intrinsic across all Cryptococcus species)",
+    "13,788 total genes (13,535 mRNA + 253 tRNA; 6,605 SubA / 6,535 SubD / 648 Ambig.)",
+    "29/29 ≥95% complete on both subgenomes | 944 PHI-base v4.19 hits"
+  ),
+  check.names = FALSE
+)
+pg_dt(sum_df)
+```
+
+## 🔍 Key Clinical & Biological Takeaways
+
+1. **Definitive Hybrid Identification:** `r master$sample_id` is unambiguously a **clonal *C. neoformans* × *C. deneoformans* VNIII `αADα` hybrid**, verified across five orthogonal genomic methods (FastANI, assembly partition, 28-chromosome mapping, 7-locus MLST, and `MAT`/mitochondrial profiling).
+2. **Clean Decontamination Secured High-Confidence Assembly:** Removing **15.21% *Ralstonia* kitome** restored expected fungal GC content (**48.68%**) and yielded a gap-free (**0.00 N's/100 kb**) 36.88 Mb dual-subgenome assembly.
+3. **Clinically Relevant Chromosome 1 Dynamics:** Elevated **JEC21 Chr 1 (`CN = 1.42`)** raises combined **`AFR1` copy number to `2.35`**, which is a known genomic risk factor for **fluconazole heteroresistance** even in the absence of `ERG11` point mutations.
+4. **No Known Point-Mutation Resistance & Full Virulence Capacity:** Zero FungAMR/ChroQueTas resistance drivers were found across 35 genes on both subgenomes, **11/12** 5-FC/MMR genes are intact, and **29/29** core virulence genes are fully conserved on both parental subgenomes.
+5. **Actionable Diagnostic Caveat:** Genomic screening cannot replace **CLSI/EUCAST phenotypic MIC testing** — particularly to evaluate **fluconazole heteroresistance** given `AFR1 CN = 2.35` and to account for intrinsic **echinocandin resistance**.
+
+# Data Downloads & Companion Files
+
+Detailed row-by-row datasets, raw sequence files, and vector figures are kept outside this streamlined report inside the project `result/` directory for easy inspection and archiving.
+
+```{r tbl-downloads}
+dl_df <- data.frame(
+  Deliverable = c(
+    "`r master$sample_id`_Pathogen_WGS_Tables.xlsx",
+    "results_master.json",
+    "result/report/figures/*.png & *.pdf",
+    "result/assembly/`r master$sample_id`_*.fasta",
+    "result/subgenomes/`r master$sample_id`_*.fasta",
+    "result/funannotate/`r master$sample_id`/",
+    "result/phylogenomics/*/*.treefile"
+  ),
+  Location = c(
+    "result/report/",
+    "result/report/",
+    "result/report/figures/",
+    "result/assembly/",
+    "result/subgenomes/",
+    "result/funannotate/",
+    "result/phylogenomics/"
+  ),
+  Contents = c(
+    "9-tab styled Excel workbook: Executive Summary, QC, 28-Chr CNV, MLST/MAT/FastANI, 123 AFR variants, 12 5-FC/MMR SV rows, 29 virulence genes, 944 PHI-base hits, and Annotation/Phylo summary.",
+    "Single source-of-truth structured JSON holding all verified pipeline metrics.",
+    "All 5 publication-grade figures (300 DPI PNG + vector PDF), including updated Figure 3 with full scientific species names.",
+    "Polished 36.88 Mb hybrid genome assembly FASTA (0.00 N's/100 kb).",
+    "Partitioned Subgenome A (H99-like) and Subgenome D (JEC21-like) FASTA files.",
+    "Funannotate structural GFF3, predicted protein/CDS FASTAs, Pfam/MEROPS/CAZyme & KofamScan annotation TSVs.",
+    "IQ-TREE2 Newick maximum-likelihood trees (19-taxon species complex, SubA, and SubD)."
+  ),
+  check.names = FALSE
+)
+pg_dt(dl_df)
+```
+
+# Pipeline Software & Databases
+
+The pipeline was executed reproducibly using **Pixi** isolated environments inside `wgs_eukaryote_fungal`.
+
+::: {.panel-tabset}
+
+### Software Tools
+
+```{r tbl-software}
+sw_df <- data.frame(
+  Tool = c("fastp", "BBDuk (BBTools)", "Bowtie2", "Kraken2", "SPAdes", "Pilon",
+           "QUAST", "minimap2", "FastANI", "SAMtools", "FreeBayes", "SnpEff",
+           "ChroQueTas", "Funannotate", "KofamScan", "DIAMOND", "IQ-TREE2", "Quarto"),
+  Version = c("0.23+", "39.x", "2.5.x", "2.1.x", "3.15+ / 4.x", "1.24",
+              "5.2+", "2.28+", "1.34", "1.20+", "1.3.x", "5.2",
+              "1.0.1", "1.8.x", "1.3.0", "2.1.x", "2.3.x", "1.9.38"),
+  `Pipeline Role` = c(
+    "MGI adapter trimming & read quality filtering",
+    "Low-complexity / entropy read filtering",
+    "Human host read depletion (GRCh38)",
+    "Species-level taxonomic QC & kitome removal",
+    "De novo short-read genome assembly",
+    "Iterative base-level consensus polishing",
+    "Assembly contiguity, N50, GC% & N-content QC",
+    "Subgenome partitioning & competitive mapping",
+    "Whole-genome average nucleotide identity",
+    "BAM sorting, indexing, depth & coverage stats",
+    "Dual-subgenome SNV and small-indel calling",
+    "Functional variant annotation (HGVS / impact)",
+    "Independent fungal AMR driver validation",
+    "Eukaryotic gene prediction & functional annotation",
+    "KEGG Orthology (KO) pathway assignment",
+    "Fast protein alignment (PHI-base v4.19)",
+    "Core-SNP maximum-likelihood phylogenomics",
+    "Standalone HTML clinical report rendering"
+  ),
+  check.names = FALSE
+)
+pg_dt(sw_df, paging = FALSE, searching = FALSE)
+```
+
+### Reference Databases
+
+```{r tbl-databases}
+db_df <- data.frame(
+  Database = c("Kraken2 k2_pluspf", "GRCh38 (Bowtie2 index)", "C. neoformans H99 (GCF_000149245.1)",
+               "C. deneoformans JEC21 (GCF_000091045.1)", "C. deuterogattii R265 & C. gattii WM276",
+               "FungAMR / AFRbase", "ChroQueTas Curated AMR DB", "PHI-base",
+               "Pfam / MEROPS / CAZyme / KEGG KOfam", "19-Taxon Cryptococcus Panel"),
+  `Version / Scope` = c(
+    "Standard PlusPF (Archaea, Bacteria, Viral, Fungi, Protozoa, Human)",
+    "NCBI Human Reference Genome GRCh38",
+    "Serotype A (VNI) — 14 nuclear chr + MT",
+    "Serotype D (VNIV) — 14 nuclear chr + MT",
+    "Outgroup genomes (GCF_002954075.1, GCF_000185945.1)",
+    "2025 curated fungal AMR mutation catalog (tiers 1–7)",
+    "Bundled with ChroQueTas v1.0.1",
+    "v4.19 (pathogen-host interaction phenotypes)",
+    "Funannotate local DB + KOfam HMM profiles",
+    "Curated NCBI VNI, VNII, VNB, VNIV, VGI & VGII assemblies"
+  ),
+  Purpose = c(
+    "Contamination gating & Ralstonia kitome detection",
+    "Human host DNA depletion",
+    "Subgenome A reference, CNV, AFR & annotation benchmark",
+    "Subgenome D reference, CNV, AFR & annotation benchmark",
+    "FastANI comparison & phylogenetic tree rooting",
+    "Primary antifungal resistance mutation screening",
+    "Orthogonal confirmation of AMR calls",
+    "Proteome-wide virulence & pathogenicity screening",
+    "Domain, protease, CAZyme & metabolic annotation",
+    "Core-SNP phylogenomics & lineage assignment"
+  ),
+  check.names = FALSE
+)
+pg_dt(db_df, paging = FALSE, searching = FALSE)
+```
+
+:::
+
+# References
+
+1. Aramaki, T., Blanc-Mathieu, R., Endo, H., Ohkubo, K., Kanehisa, M., Goto, S., & Ogata, H. (2020). KofamKOALA: KEGG Ortholog assignment based on profile HMM and adaptive score threshold. *Bioinformatics*, 36(7), 2251–2252. <https://doi.org/10.1093/bioinformatics/btz859>
+2. Bédard, C., Pageau, A., Fijarczyk, A., Mendoza-Rojas, D., & Landry, C. R. (2025). FungAMR: A comprehensive database of antifungal resistance mutations. *Nature Microbiology*. <https://doi.org/10.1038/s41564-025-02084-7>
+3. Chen, S., Zhou, Y., Chen, Y., & Gu, J. (2018). fastp: An ultra-fast all-in-one FASTQ preprocessor. *Bioinformatics*, 34(17), i884–i890. <https://doi.org/10.1093/bioinformatics/bty560>
+4. Cingolani, P., Platts, A., Wang, L. L., Coon, M., Nguyen, T., Wang, L., Land, S. J., Lu, X., & Ruden, D. M. (2012). A program for annotating and predicting the effects of single nucleotide polymorphisms, SnpEff. *Fly*, 6(2), 80–92. <https://doi.org/10.4161/fly.19695>
+5. Garrison, E., & Marth, G. (2012). Haplotype-based variant detection from short-read sequencing. *arXiv preprint*. <https://doi.org/10.48550/arXiv.1207.3907>
+6. Jain, C., Rodriguez-R, L. M., Phillippy, A. M., Konstantinidis, K. T., & Aluru, S. (2018). High throughput ANI analysis of 90K prokaryotic genomes reveals clear species boundaries. *Nature Communications*, 9, 5114. <https://doi.org/10.1038/s41467-018-07641-9>
+7. Jain, S., et al. (2023). ChroQueTas: Automated screening of antifungal resistance mutations in fungal genomes. *Bioinformatics*. <https://doi.org/10.1093/bioinformatics/btad677>
+8. Janbon, G., Ormerod, K. L., Paulet, D., Byrnes, E. J., Yadav, V., Chatterjee, G., Mullapudi, N., Hon, C.-C., Billmyre, R. B., Brunel, F., Bahn, Y.-S., Chen, W., Chen, Y., Chow, E. W. L., Coppée, J.-Y., Floyd-Averette, A., Gaillardin, C., Gerik, K. J., Goldberg, J., ... Heitman, J. (2014). Analysis of the genome and transcriptome of *Cryptococcus neoformans* var. *grubii* reveals complex RNA expression and microevolution leading to virulence attenuation. *PLoS Genetics*, 10(4), e1004261. <https://doi.org/10.1371/journal.pgen.1004261>
+9. Langmead, B., & Salzberg, S. L. (2012). Fast gapped-read alignment with Bowtie 2. *Nature Methods*, 9(4), 357–359. <https://doi.org/10.1038/nmeth.1923>
+10. Li, H. (2013). Aligning sequence reads, clone sequences and assembly contigs with BWA-MEM. *arXiv preprint*. <https://doi.org/10.48550/arXiv.1303.3997>
+11. Li, H. (2018). Minimap2: Pairwise alignment for nucleotide sequences. *Bioinformatics*, 34(18), 3094–3100. <https://doi.org/10.1093/bioinformatics/bty191>
+12. Lin, X., Litvintseva, A. P., Nielsen, K., Patel, S., Floyd, A., Mitchell, T. G., & Heitman, J. (2007). αADα hybrids of *Cryptococcus neoformans*: Evidence of same-sex mating in nature and hybrid fitness. *PLoS Genetics*, 3(10), e186. <https://doi.org/10.1371/journal.pgen.0030186>
+13. Loftus, B. J., Fung, E., Roncaglia, P., Rowley, D., Amedeo, P., Bruno, D., Vamathevan, J., Miranda, M., Anderson, I. J., Fraser, J. A., Allen, J. E., Bosdet, I. E., Brent, M. R., Chiu, R., Doering, T. L., Donlin, M. J., D'Souza, C. A., Fox, D. S., Grinberg, V., ... Hyman, R. W. (2005). The genome of the basidiomycetous yeast and human pathogen *Cryptococcus neoformans*. *Science*, 307(5713), 1321–1324. <https://doi.org/10.1126/science.1103773>
+14. Meyer, W., Aanensen, D. M., Boekhout, T., Cogliati, M., Diaz, M. R., Esposto, M. C., Fisher, M., Gilgado, F., Hagen, F., Kaocharoen, S., Litvintseva, A. P., Mitchell, T. G., Simwami, S. P., Trilles, L., Viviani, M. A., & Kwon-Chung, J. (2009). Consensus multi-locus sequence typing scheme for *Cryptococcus neoformans* and *Cryptococcus gattii*. *Medical Mycology*, 47(6), 561–570. <https://doi.org/10.1080/13693780902953886>
+15. Minh, B. Q., Schmidt, H. A., Chernomor, O., Schrempf, D., Woodhams, M. D., von Haeseler, A., & Lanfear, R. (2020). IQ-TREE 2: New models and efficient methods for phylogenetic inference in the genomic era. *Molecular Biology and Evolution*, 37(5), 1530–1534. <https://doi.org/10.1093/molbev/msaa015>
+16. Palmer, J. M., & Stajich, J. (2020). Funannotate v1.8.1: Eukaryotic genome annotation. *Zenodo*. <https://doi.org/10.5281/zenodo.4054262>
+17. Prjibelski, A., Antipov, D., Meleshko, D., Lapidus, A., & Korobeynikov, A. (2020). Using SPAdes de novo assembler. *Current Protocols in Bioinformatics*, 70(1), e102. <https://doi.org/10.1002/cpbi.102>
+18. Sionov, E., Lee, H., Chang, Y. C., & Kwon-Chung, K. J. (2010). *Cryptococcus neoformans* overcomes stress of azole drugs by formation of disomy in specific multiple chromosomes. *PLoS Pathogens*, 6(4), e1000848. <https://doi.org/10.1371/journal.ppat.1000848>
+19. Urban, M., Cuzick, A., Seager, J., Nonavinakere, N., Sahoo, J., Sahu, P., & Hammond-Kosack, K. E. (2025). PHI-base: The multi-species pathogen–host interaction database in 2025. *Nucleic Acids Research*. <https://doi.org/10.1093/nar/gkae1084>
+20. Walker, B. J., Abeel, T., Shea, T., Priest, M., Abouelliel, A., Sakthikumar, S., Cuomo, C. A., Zeng, Q., Wortman, J., Young, S. K., & Earl, A. M. (2014). Pilon: An integrated tool for comprehensive microbial variant detection and genome assembly improvement. *PLoS ONE*, 9(11), e112963. <https://doi.org/10.1371/journal.pone.0112963>
+21. Wood, D. E., Lu, J., & Langmead, B. (2019). Improved metagenomic analysis with Kraken 2. *Genome Biology*, 20, 257. <https://doi.org/10.1186/s13059-019-1891-0>

@@ -1,170 +1,121 @@
-# Whole Genome Sequencing, Phylogenomics, and Biosynthetic Profiling of Penicillium sp.
+# Eukaryotic & Fungal Pathogen WGS Pipeline
 
-## Workflow 
-The bioinformatics workflow processes raw read data through QC, assembly, polishing, and comprehensive annotation.
+A reproducible, Pixi-managed **Whole-Genome Sequencing (WGS) pipeline** for eukaryotic and fungal pathogens — supporting **both haploid and allodiploid hybrid isolates** (e.g., *Cryptococcus neoformans* × *C. deneoformans* VNIII).
 
-```mermaid
-flowchart TD
-    %% Nodes
-    A[(FASTQ Raw Data)] 
-    B["QC & Trimming"]
-    C["Host Removal & Normalization"]
-    D["De Novo Assembly"]
-    E{{"Assessment (BUSCO/QUAST)"}}
-    F["Polishing"]
-    G["Repeat Masking"]
-    H["Structure Prediction"]
-    I["Functional Annotation"]
-    J[(Final Annotated Genome)]
+## Architecture Overview
 
-    %% Connections
-    A --> B --> C --> D
-    D --> E
-    D --> F 
-    F --> G --> H --> I --> J
+Inspired by modern fungal genomics frameworks (**TheiaEuk**, **MycoSNP**, **ChroQueTas**, **FungAMR**, **AFRbase**, **PHI-base v4.19**), the pipeline performs:
 
-    %% Styling
-    classDef input fill:#2b2d42,color:#fff,stroke:none
-    classDef process fill:#edf2f4,stroke:#8d99ae,color:#2b2d42
-    classDef check fill:#ffddd2,stroke:#e29578,color:#2b2d42
-    classDef output fill:#83c5be,stroke:#006d77,color:#fff,stroke-width:2px
+1. **QC & Decontamination:** `fastp` → `BBDuk` → `Bowtie2` (GRCh38 host depletion) → `Kraken2` (`k2_pluspf` species gate & kitome removal).
+2. **Assembly & Subgenome Separation:** `SPAdes` → iterative `Pilon` polishing → `QUAST` → `minimap2` partitioning into parental subgenomes (`SubA` / `SubD`).
+3. **Species ID & Hybrid Proof:** `FastANI`, competitive 28-chromosome read mapping, 7-locus `MLST`, `MATα`/`MATa` locus depth, and mitochondrial genome reconstruction.
+4. **Chromosome CNV & Aneuploidy:** GC-corrected 5 kb / 1 kb window depth across parental chromosomes + reciprocal LOH detection (e.g., `ERG11`, `AFR1`).
+5. **Dual-Subgenome Antifungal Resistance (AFR):** 4-layer fungal AMR screening — `FreeBayes` + `SnpEff` + **FungAMR / AFRbase** + **ChroQueTas v1.0.1** + **1 kb upstream promoter** scan + 3-layer **5-FC / MMR** deletion & soft-clip integrity screen.
+6. **Annotation & Virulence:** `Funannotate` (`Pfam`, `MEROPS`, `CAZyme`) + `KofamScan` (KEGG KO) + curated 29-gene virulence panel + proteome-wide **PHI-base v4.19** (`DIAMOND blastp`).
+7. **Core-SNP Phylogenomics:** Repeat-masked core-SNP maximum-likelihood trees (`IQ-TREE2`, SH-aLRT/UFBoot) across the species complex and each subgenome.
+8. **Reporting:** Single source-of-truth `results_master.json`, 5 publication-grade figures (300 DPI PNG + vector PDF), a 9-tab styled Excel workbook, and a standalone **Quarto HTML clinical report** with Precision Gene branding.
 
-    class A input
-    class B,C,D,F,G,H,I process
-    class E check
-    class J output
-```
+---
 
-## 📂 Repository Structure
-The project is logically divided into scripts, configuration files, and resulting output files.
+## Quick Start on a New Computer (with Pixi)
 
-```text
-.
-├── pixi.toml           # Pixi configuration for reproducible environments
-├── config.sh           # Global configuration file (threads, memory, file paths)
-├── script/             # Shell and Python/R scripts for the pipeline steps
-│   ├── download_db.sh  # Script to automatically download required databases
-│   └── ...
-└── result/             # Output directories for each analytical step
-```
-
-## 🚀 Reproducible Setup & Execution (For Non-Tech Users)
-
-This project has been fully migrated to use **Pixi** for environment management. Pixi ensures that everyone running this code uses the exact same software versions, making the pipeline highly reproducible and easy to set up on any machine.
-
-### Step 1: Install Pixi
-If you don't have Pixi installed, open your terminal and run:
+### 1. Install Pixi
 ```bash
 curl -fsSL https://pixi.sh/install.sh | bash
 ```
-Restart your terminal after installation.
 
-### Step 2: Clone & Enter the Repository
-Download this code to your local machine:
+### 2. Clone the Repository
 ```bash
-git clone https://github.com/your-username/penicillium-wgs-pipeline.git
-cd penicillium-wgs-pipeline
+git clone https://github.com/huyha1314/wgs_eukaryote_fungal.git
+cd wgs_eukaryote_fungal
 ```
 
-### Step 3: Initialize Project Structure
-Run the initialization script to generate the required folders (`data/`, `result/`, `log/`, `databases/`):
+### 3. Install Environments
+Install all Pixi environments upfront (or let `pixi run` install them on demand):
 ```bash
-bash init_project.sh
+pixi install --all
 ```
-*Note: Once created, place all your raw `.fastq` or `.fq.gz` sequencing files into the `data/` folder.*
 
-### Step 4: Install Dependencies
-To install all required software environments defined in this project, simply run:
+### 4. Configure `config.sh`
+Review and edit `config.sh` (or override via environment variables):
 ```bash
-pixi install
-```
-*Note: Pixi handles all the environment creation behind the scenes! No more confusing `conda activate` conflicts.*
-
-### Step 5: Configure Pipeline Parameters
-All hardcoded paths, thread counts, and memory allocations have been extracted into a central configuration file. 
-Before running the pipeline, open `config.sh` in the repository root and adjust it to match your system resources:
-```bash
-# Example inside config.sh
-export THREADS=20
+export DB_DIR="/path/to/shared/db"                 # Root for large shared DBs
+export PATHOGEN_DB_DIR="${DB_DIR}/db_pathogen"     # Reusable pathogen DB directory
+export THREADS=32
 export MAX_MEMORY="150G"
 ```
 
-### Step 6: Download Databases & Standalone Tools
-Many tools in this pipeline require extensive reference databases to accurately process genomic data. We have provided an automated script, but due to the size of these databases, please ensure your system has adequate storage.
-
-**Required Databases & Approximate Weights:**
-- **Kraken2 DB (Standard/PlusPF):** ~50 - 80 GB (For contaminant and taxonomic identification)
-- **Bowtie2 Host Index (hg38):** ~4 GB (For host read removal)
-- **Funannotate DB:** ~15 GB (Includes Pfam, GeneMark models, Uniprot)
-- **EggNOG-mapper Data:** ~40 - 50 GB (For comprehensive functional annotation)
-- **InterProScan DB:** ~30 - 50 GB (Protein domain mapping)
-- **antiSMASH DB:** ~10 GB (Secondary metabolite clusters)
-- **Protein Evidence (NR or SwissProt):** ~1 - 10 GB
-- **BUSCO Lineages:** < 1 GB (Downloads automatically at runtime)
-
-*Total Expected Database Storage:* **~150 - 200 GB**
-
-Run the database download tasks (ensure stable internet):
+### 5. Set Up Pathogen Databases (One Command, Idempotent)
 ```bash
-pixi run download_db
-pixi run -e downstream bash script/10_antismash_db.sh
+bash script/p0_setup_pathogen_db.sh
+```
+This automatically downloads and indexes:
+- Reference genomes: *C. neoformans* H99, *C. deneoformans* JEC21, *C. gattii* WM276, *C. deuterogattii* R265 + combined H99/JEC21 hybrid reference + `MATa SXI2a` marker
+- `BWA`, `samtools faidx`, `picard` sequence dictionaries, and custom `SnpEff` databases (`C_neoformans_H99`, `C_deneoformans_JEC21`)
+- **FungAMR** (`Landrylab/FungAMR`), **AFRbase** (`mkubiophysics/AFRbase`), **ChroQueTas** (`nmquijada/ChroQueTas`)
+- **PHI-base v4.19** (`DIAMOND` indexed)
+- Curated 35-gene AFR, 29-gene virulence, and MLST/MAT panels (`script/p0_build_panels.py`)
+
+### 6. External Large Databases (Download Once, Share Across Projects)
+Ensure the following standard databases exist inside `DB_DIR`:
+- **Kraken2 PlusPF** (`${DB_DIR}/kraken2`)
+- **Bowtie2 GRCh38 index** (`${DB_DIR}/bowtie2_indexes/GRCh38_noalt_as/GRCh38_noalt_as`)
+- **Funannotate DB** (`${DB_DIR}` — `Pfam-A.hmm`, `merops`, `dbCAN`, `uniprot`)
+- **KofamScan profiles & `ko_list`** (`${DB_DIR}/kofam/`)
+
+### 7. Run the Pipeline
+Place paired-end reads inside `data/` as `<SAMPLE>_1.fq.gz` and `<SAMPLE>_2.fq.gz`, then run:
+```bash
+# Auto-detect all samples in data/
+bash script/run_pathogen_pipeline.sh
+
+# Or run a specific sample
+bash script/run_pathogen_pipeline.sh SAMPLE01
 ```
 
-### 💻 PC Resource Recommendations
-Because this is a comprehensive, production-level WGS pipeline utilizing heavy tools like Kraken2, MEGAHIT, and Pilon, **we strongly recommend running this on a High-Performance Computing (HPC) node or a heavy-duty workstation**:
-- **RAM (Memory):** Minimum **128 GB**, Recommended **256 GB+** 
-  *(Kraken2 loads its massive DB into RAM; Pilon and MEGAHIT can request upwards of 150GB+ for complex eukaryotic assemblies).*
-- **CPU Threads:** Minimum **20 Cores**, Recommended **32-64 Cores** 
-  *(Highly parallelized tools like Bowtie2, OrthoFinder, and Snippy will leverage all available threads).*
-- **Storage:** **1 TB+ NVMe SSD** 
-  *(Fast Read/Write speeds are critical for assembly graphs, BAM sorting, and massive database queries).*
+---
 
-### Step 7: Run the Pipeline
-The scripts in `script/` are executed using their respective environments. For instance, to run the Quality Control step:
+## Reusing a Shared Database Folder Across Projects
+
+To avoid duplicating reference databases across projects on the same server, point `PATHOGEN_DB_DIR` to a single shared location:
 ```bash
-# Example: Running Quality Control
-pixi run -e qc bash script/01_fastp.sh
-
-# Example: Running Assembly Assessment
-pixi run -e assess bash script/06_busco.sh
+export PATHOGEN_DB_DIR="/path/to/shared/db_pathogen"
+# Optional convenience symlink inside a project folder:
+ln -s /path/to/shared/db_pathogen db_pathogen
 ```
 
-## script/ Directory Overview
-The pipeline uses highly modular scripts allowing for parallel execution and distinct tool comparisons:
+---
 
-- **Quality Control & Preprocessing:** 01_fastp.sh, 02_bbduk.sh (now includes Bowtie2 and Kraken2 steps)
-- **De Novo Assembly:** 04_megahit.sh
-- **Contaminant / Taxon ID (Post-Assembly):** 14_k2_assembly.sh
-- **Assembly Assessment (Pre & Post Polish):** 05_quast.sh, 06_busco.sh
-- **Polishing & Scaffolding:** 07_pilon.sh, 08_sspaces.sh, 09_pilon_ss.sh
-- **Structural & Functional Annotation:** 10_antismash_db.sh, 11_funannotate.sh, 12_kofamscan.sh, 13_interpro.sh
-- **Secondary Metabolism & Phylogeny:** 15_bigscape.sh, 16_protein_evi.sh, 17_othor_snp.sh, 18_iqtree.sh
-- **Other utilities:** acces.txt, 00_download_db.sh
-- **Archive (`archive/`):** 03_bowtie2.sh, 13_k2.sh, 20_extract_kegg.py, 21_draw.heatmap.R
+## Expected Output Structure
 
-## result/ Directory Overview
-Contains the output artifacts for the various runs. Highlights include:
+```text
+result/
+├── assembly/        # Polished hybrid genome FASTA
+├── subgenomes/      # Partitioned Subgenome A & Subgenome D FASTAs
+├── variant_calling/ # Subgenome-specific BAMs & SnpEff-annotated VCFs
+├── cnv_sv/          # GC-corrected 5 kb/1 kb CNV profiles & 5-FC/MMR SV screen
+├── afr/             # Dual-subgenome 35-gene AFR variant tables
+├── virulence/       # 29-gene virulence panel & proteome PHI-base v4.19 hits
+├── funannotate/     # Structural GFF3, proteins, Pfam/MEROPS/CAZyme & KofamScan
+├── phylogenomics/   # IQ-TREE2 ML Newick trees & pairwise core-SNP distances
+└── report/
+    ├── results_master.json
+    ├── figures/     # 5 publication-grade figures (300 DPI PNG + vector PDF)
+    ├── <SAMPLE>_Pathogen_WGS_Tables.xlsx
+    └── <SAMPLE>_Pathogen_WGS_Report.html
+```
 
-- `fastp/`, `fastqc/`, `bbduk/` - Raw read QC and trimming reports.
-- `megahit/` - Assembly contigs and graphs.
-- `quast_spades/`, `quast_megahit/`, `busco_spades/`, `busco_pilon/` - Assembly quality metrics.
-- `final_polished/`, `sspaces/` - Polished genomes ready for downstream analysis.
-- `funannotate/`, `kofamscan_*/` - Gene models and functional predictions.
-- `antimash/`, `bigscape_*/` - Identified biosynthetic gene clusters (BGCs) and cross-species networking.
+---
 
-## 📊 Interactive Quarto Reports
-The project results are synthesized into interactive HTML reports using Quarto. These reports provide deep, accessible insights into the genome statistics and functional potential of the strain.
+## Repository Structure
 
-Available Report Modules:
+- `config.sh` — Central environment & shared database configuration
+- `pixi.toml` / `pixi.lock` — Reproducible conda-forge / bioconda environments
+- `script/` — Modular numbered pipeline scripts (`p0_`–`p9_`, `01_`–`04_`)
+- `templates/` — Universal Quarto clinical report template & branded header/footer assets
 
-- **QC & Preprocessing:** Detailed read statistics.
-- **Genome & Assembly Stats:** Multi-tool assembly comparisons (Assembly_Stats, General_Annotation, Transcript_Details, Functional_Annotation).
-- **BUSCO Results:** Lineage specific completeness metrics (penicillium_odb12).
-- **Functional Databases:** EggNOG overview.
-- **KEGG:** Full functional pathway tables and Top 50 Interactive KEGG Plots.
-- **CAZy:** Carbohydrate-Active enZYmes profiling.
-- **COG & MEROPS:** Protein cluster and protease annotations.
-- **InterPro:** Comprehensive protein domain summaries.
-- **Secondary Metabolites:**
-  - **antiSMASH:** Interactive HTML identifying individual BGC regions (e.g., NRPS, PKS, Terpenes).
-  - **BiG-SCAPE:** Sequence similarity networks for BGCs. (Open bigscape/index.html and switch databases via bigscape.db in the BiG-SCAPE folder).
+---
+
+## Clinical Note
+
+Whole-genome sequencing is a high-resolution genomic diagnostic complement and **does not replace phenotypic antifungal susceptibility testing (CLSI/EUCAST MIC)**.
